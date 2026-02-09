@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Exam Quiz</title>
+<style>
+body { font-family: Arial, sans-serif; background:#f6f7fb; margin:0; }
+.container { max-width: 900px; margin: 40px auto; background:#fff; padding: 24px; border-radius: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.08); }
+h1, h2 { margin-top:0; }
+.hidden { display:none; }
+.btn { padding:12px 18px; border:none; border-radius:6px; cursor:pointer; background:#4f46e5; color:#fff; font-size:16px; }
+.btn:disabled { opacity:.6; cursor:not-allowed; }
+.question { margin-bottom:20px; padding:16px; border:1px solid #e5e7eb; border-radius:8px; }
+.question h3 { margin:0 0 10px; }
+.options label { display:block; padding:8px; margin-bottom:6px; border:1px solid #e5e7eb; border-radius:6px; cursor:pointer; }
+.review.correct { background:#dcfce7; padding:10px; margin-bottom:10px; border-radius:6px; }
+.review.incorrect { background:#fee2e2; padding:10px; margin-bottom:10px; border-radius:6px; }
+.alert { padding:12px; background:#fee2e2; border:1px solid #fecaca; border-radius:6px; margin-bottom:16px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+<!-- WELCOME PAGE -->
+<section id="welcome">
+<h1>Instruction examen</h1>
+<ul>
+<li><strong>+2 points</strong> Bonne réponse</li>
+<li><strong>-1 point</strong> Mauvaise réponse</li>
+<li><strong>0 point</strong> Pas de réponse</li>
+<li>Minimum <strong>80%</strong> de l'examen doit être rempli pour terminer</li>
+<li>!!! QUITTER LA TAB TERMINERA L'EXAMEN !!!</li>
+</ul>
+<button id="startBtn" class="btn">Commencer</button>
+<div id="alreadyTaken" class="alert hidden">Vous avez déjà fait cette examen</div>
+</section>
+
+<!-- QUIZ PAGE -->
+<section id="quiz" class="hidden">
+<h2>Réponds aux questions</h2>
+<form id="quizForm"></form>
+<button id="submitBtn" class="btn">Soumettre l'examen</button>
+<p id="failMsg" class="hidden" style="color:#dc2626; margin-top:12px; font-weight:bold;"></p>
+<p id="progressMsg" style="margin-top:6px; color:#374151;"></p>
+</section>
+
+<!-- RESULTS PAGE -->
+<section id="results" class="hidden">
+<h2>Résultat</h2>
+<p id="scoreText"></p>
+</section>
+
+</div>
+
+<script>
+// ---------------- CONFIG ----------------
+const STORAGE_KEY = "exam_attempted";
+const TAB_KEY = "tab_violation";
+const TIME_LIMIT_ATTEMPT = 1000 * 8; // 30 seconds for testing
+const TIME_LIMIT_TAB = 1000 * 8;
+const POINTS_CORRECT = 2;
+const POINTS_WRONG = -1;
+const MIN_COMPLETION = 0.8;
+const RESULT_KEY = "exam_result";
+const RESULT_TIME_LIMIT = 1000 * 8; // 30 minutes
+
+// ---------------- QUESTIONS ----------------
+ const questions = [
+  {
+    text: "Comment mesure-t-on un neutre ?",
+    choices: ["On le mesure entre les conducteur", "On le mesure entre un conducteur et la terre", "On mesure un conducteur en série"],
+    correct: 1
+  },
+
+
+{
+    text: "Quel est le rôle du transformateur d'isolement ?",
+    choices : [
+      "D'éviter un court-circuit",
+      "De réaliser une terre",
+      "De créer un nouveau réseau avec une phase et un neutre raccordé à la terre"
+    ],
+    correct: 2
+  },
+{
+  text: "Que signifie la mention G25 sur la plaque signalétique d'une chaudière ?",
+  choices : ["Que le gaz est distribué à une pression de 25 mbar", "Que la chadière est conçue pour fonctionner au gaz de type L", "Que le gaz distribué est plus riche que 25%"],
+  correct : 1
+},
+{
+  text: "Qu'entend-t-on par une combustion stoechiométrique(théorique parfaite) ?",
+  choices : ["Une combustion effectuée dans un laboratoire avec un gaz du type G4", "Une combustion avec un facteur d'excès d'air de 1,3", "Une combustion complète sans excès d'air"],
+  correct : 2
+},
+{
+  text: "Qu'est-ce qu'un gaz naturel du groupe H ?",
+  choices : ["Un gaz naturel rendu odorant par l'adjonction de mercaptan", "Un gaz naturel rendu plus lourd que les autres", "Un gaz naturel à haut pouvoir calorifique (H=high)"],
+  correct : 2
+},
+{
+  text: "Qu'est-ce qu'un TTB",
+  choices : ["Un élément du bloc gaz", "Un thermostat de fumée", "Une sécurité contre le refoulement des gaz de combustion"],
+  correct : 2
+},
+{
+  text: "Comment mesure-t-on un thermocouple ?",
+  choices : ["En mesurant le courant", "En mesurant la tension", "En mesurant la résistance"],
+  correct : 1
+},
+{
+  text: "Qu'entend-t-on par une électrode d'ionisation ?",
+  choices : ["Une sécurité contre le refoulement des gaz de combustion", "Une sécurité de présence de flamme", "Un régulateur"],
+  correct : 1
+},
+{
+  text: "La pression nominale du gaz naturel mesurée après le compteur de gaz dans un logement privé s'élève approximativement ?",
+  choices : ["Entre 0 mbar et 100 mbar", "20 ou 20 mbar", "20,25 ou 37 mabr"],
+  correct : 1
+},
+{
+  text: "Quelle est la meilleure attitude à prendre si vous constatez que le TTB d'une chaudière est défectueux ?",
+  choices : ["Remplacer le TTB existant par une pièce d'une autre marque en stock", "Laisser l'appareil en panne et commander une pièce d'origine. Remplacer le TTB ultérieurement", "Ponter le TTB et le remplacer lors du prochain entretien"],
+  correct : 1
+},
+{
+  text: "Qu'entend-t-on par le débit calorifque ?",
+  choices : ["La quantité de gaz de combustion produite par la chaudière durant une heure", "La quantité de chaleur qui peut être transférée au médium caloporteur par unité de temps", "La quantité d'énergie apportée au brûleur, par unité de temps"],
+  correct : 2
+},
+{
+  text: "Qu'untend-t-on par la puissance nominale d'une chaudière ?",
+  choices : ["La quantité de chaleur qui peut être transférée au médium caloporteur par unité de temps", "La quantité d'eau passant dans la chaudère durant une heure", "La quantité de combustible consommée par le brûleur en une heure"],
+  correct : 0
+},
+{
+  text: "Quelle est une fonction d'une aquastat de sécurité surchauffe ?",
+  choices : ["De régler la température de la chaudière", "de permettre le maintien d'une température minimale dans la chaudière", "De couper le brûleur en cas de manque d'eau dans l'installation"],
+  correct : 2
+},
+{
+  text: "Qu'entend-t-on par une chaudière à condensation ?",
+  choices : ["Une chaudière conçue pour récupérer la chaleur de condensation de la vapeur d'eau contenue dans les gaz de combustion, dès que la température de retour d'eau est suffisamment base", "Une chaudère conçue pour permettre la condensation de la vapeur d'eau contenue dans les gaz de combustion, quelles que soient les conditions de fonctionnement de la chaudière", "Une chaudière de type HR+ qui condense à basse température"],
+  correct : 0
+},
+{
+  text: "Comment est montée électriquement la sécurité de surchauffe en général ?",
+  choices : ["Complètement indépendant", "En parallèle avec le thermostat de réglage", "En série avec le circulateur"],
+  correct : 0
+},
+{
+  text: "Le brûleur principal ne fonctionne pas sans pour autant être en dérangement. Quelle peut en être la cause ?",
+  choices : ["Une pression de gaz insuffisante", "Le thermostat de la chaudière ne reçcoit aucun signal de demande de chaleur", "Un brûleur principal encrassé"],
+  correct : 1
+},
+{
+  text: "Une chaudière de type I2E(S)B ne démarre pas après un entretien. Le ventilateur fonctionne, mais après un certain temps il s'arette sans qu'il y ait eu d'allumage. Que contrôlez-vous ?",
+  choices : ["Les électrodes d'allumage", "La connexion correcte de la phrase et du neutre", "L'amenée d'air"],
+  correct : 0
+},
+{
+  text: "Quel est l'origine de la formation de CO ?",
+  choices : ["Une combustion avec un exces d'air", "Une combustion incomplète", "Une quantité d'oxygène (0²) trop élevé dans l'air comburant"],
+  correct : 1
+},
+{
+  text: "À quoi est due l'origine de la surchauffe d'une chaudière à condensation ?",
+  choices : ["Un manque de circulation d'eau", "Une mauvaise pression de cheminée", "Une mauvaise combustion"],
+  correct : 0
+},
+{
+  text: "Quels paramètres sont nécessaires pour évaluer la conformité d'une chaudière gaz atmosphérique à la législation ?",
+  choices : ["La température de la chaudière, le courant traversant sonde d'ionisation, la pression d'eau", "le CO, le rendement de combustion et la température des gaz de combustion et de l'air comburant", "Le O², le CO², la température extérieure"],
+  correct : 1
+},
+];
+
+
+
+
+
+// ---------------- STATE ----------------
+let terminated = false;
+
+// ---------------- ELEMENTS ----------------
+const welcome = document.getElementById('welcome');
+const quiz = document.getElementById('quiz');
+const results = document.getElementById('results');
+const startBtn = document.getElementById('startBtn');
+const quizForm = document.getElementById('quizForm');
+const submitBtn = document.getElementById('submitBtn');
+const scoreText = document.getElementById('scoreText');
+const savedResult = JSON.parse(localStorage.getItem(RESULT_KEY));
+
+if (savedResult) {
+  const timePassed = Date.now() - savedResult.time;
+
+  if (timePassed < RESULT_TIME_LIMIT) {
+    // Show result page
+    welcome.classList.add("hidden");
+    quiz.classList.add("hidden");
+    results.classList.remove("hidden");
+
+    scoreText.textContent =
+      `Score: ${savedResult.score} / ${savedResult.maxScore} (${savedResult.percent}%)`;
+  } else {
+    // Expired → remove result
+    localStorage.removeItem(RESULT_KEY);
+  }
+}
+
+// ---------------- ONE ATTEMPT ONLY ----------------
+const attemptStored = JSON.parse(localStorage.getItem(STORAGE_KEY));
+if (attemptStored) {
+  const timePassed = Date.now() - attemptStored.time;
+  if (timePassed < TIME_LIMIT_ATTEMPT) {
+    startBtn.disabled = true;
+    const failMsg = document.getElementById("failMsg");
+    failMsg.textContent = "Vous avez déjà complété l'examen";
+    failMsg.classList.remove("hidden");
+  } else {
+    localStorage.removeItem(STORAGE_KEY);
+    startBtn.disabled = false;
+  }
+}
+
+// ---------------- TAB SWITCH DETECTION ----------------
+document.addEventListener("visibilitychange", () => {
+  if (!quiz.classList.contains("hidden") && document.hidden) terminateExam();
+});
+window.addEventListener("blur", () => {
+  if (!quiz.classList.contains("hidden")) terminateExam();
+});
+
+function terminateExam() {
+  if (terminated) return;
+  terminated = true;
+  document.querySelectorAll("input").forEach(input => input.disabled = true);
+  submitBtn.disabled = true;
+  const failMsg = document.getElementById("failMsg");
+  failMsg.textContent = "Examen terminé pour avoir changé de tab";
+  failMsg.classList.remove("hidden");
+  localStorage.setItem(TAB_KEY, JSON.stringify({ time: Date.now() }));
+}
+
+// ---------------- START EXAM ----------------
+function markAttempt() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ time: Date.now() }));
+}
+
+startBtn.onclick = () => {
+  markAttempt();
+  welcome.classList.add('hidden');
+  quiz.classList.remove('hidden');
+  renderQuestions();
+};
+
+// ---------------- RENDER ALL QUESTIONS ----------------
+function renderQuestions() {
+  quizForm.innerHTML = '';
+  questions.forEach((q, i) => {
+    const div = document.createElement('div');
+    div.className = 'question';
+    div.innerHTML = `<h3>Q${i + 1}. ${q.text}</h3>`;
+    const optionsDiv = document.createElement('div');
+optionsDiv.className = "options";
+
+q.choices.forEach((choice, idx) => {
+  const label = document.createElement('label');
+  label.innerHTML = `
+    <input type="radio" name="q${i}" value="${idx}">
+    ${choice}
+  `;
+  optionsDiv.appendChild(label);
+});
+
+div.appendChild(optionsDiv);
+
+    quizForm.appendChild(div);
+  });
+}
+
+// ---------------- SUBMIT EXAM ----------------
+submitBtn.onclick = () => {
+  let score = 0;
+  let answered = 0;
+  questions.forEach((q, i) => {
+    const selected = document.querySelector(`input[name="q${i}"]:checked`);
+    if (selected) {
+      answered++;
+      const value = parseInt(selected.value);
+      if (value === q.correct) score += POINTS_CORRECT;
+      else score += POINTS_WRONG;
+    }
+  });
+
+  const minAnswered = Math.ceil(questions.length * MIN_COMPLETION);
+  const failMsg = document.getElementById('failMsg');
+  if (answered < minAnswered) {
+    failMsg.textContent = `Vous devez répondre à au moins ${minAnswered} questions avant de soumettre.`;
+    failMsg.classList.remove('hidden');
+    return;
+  }
+
+  failMsg.classList.add('hidden');
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ time: Date.now() }));
+  quiz.classList.add('hidden');
+  results.classList.remove('hidden');
+
+  const maxScore = questions.length * POINTS_CORRECT;
+  const percent = Math.round((score / maxScore) * 100);
+  
+  localStorage.setItem(RESULT_KEY, JSON.stringify({
+  score: score,
+  maxScore: maxScore,
+  percent: percent,
+  time: Date.now()
+}));
+ 
+scoreText.textContent = `Score: ${score} / ${maxScore} (${percent}%)`;
+};
+
+
+
+</script>
+</body>
+</html>
